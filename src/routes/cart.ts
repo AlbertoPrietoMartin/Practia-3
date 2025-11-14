@@ -1,15 +1,18 @@
 import { Router} from "express";
 import dotenv from "dotenv";
-import { ObjectId } from "mongodb";
+import { Auth, ObjectId } from "mongodb";
 import {getDB } from "../mongo";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import {products} from "../routes/productos";
 import { AuthRequest, verifyToken } from "./middlewares/verifyToken";
+import {users} from "../routes/auth";
+
 dotenv.config();
 
 const coleccionCart = () => getDB().collection<carts>("CartsMana");
 const coleccionProducts = () => getDB().collection<products>("ProductosMana");
+const coleccion = () => getDB().collection<users>("UserManana");
 const router = Router();
 
 const SECRET = process.env.SECRET;
@@ -28,21 +31,40 @@ type carts = {
 let carros: carts[]=[];
 
 //PUT carts
-router.put("/cart/add", verifyToken, async(req: AuthRequest, res)=>{
+router.put("/add", verifyToken, async(req: AuthRequest, res)=>{
     try{
         const {productId, quantity} = req.body as cartItem;
+
+        if (!productId || !quantity || quantity <= 0) {
+            return res.status(400).json({ message: "Invalid productId or quantity" });
+        }
+
+        const productA = await coleccionProducts().findOne({ _id: new ObjectId(productId) });
+        if (!productA) {
+            return res.status(404).json({ message: "Product not found" });
+        }
+
+        if (productA.stock < quantity) {
+            return res.status(400).json({ message: "Insufficient stock" });
+        }
 
         const product = await coleccionProducts().findOne({_id: new ObjectId(productId)});
 
         if(!product){
-            return res.status(404).json({message: "Producto no encontrao"});
+            return res.status(404).json({message: "Product not found"});
         }
 
         if(product.stock < quantity){
-            return res.status(404).json({message: "No hay suficiente stock"});
+            return res.status(400).json({message: "No hay suficiente stock"});
         }
 
-        const userId = req.user?.id
+        const userName = req.user;
+
+       const encontrarID = await coleccionCart().findOne({
+            username: userName
+       });
+       
+       const userId = encontrarID?._id;
 
         const _cart = await coleccionCart().findOne({
             userId: new ObjectId(userId)
@@ -82,9 +104,27 @@ router.put("/cart/add", verifyToken, async(req: AuthRequest, res)=>{
 });
 
 //GET carts
-router.get("/cart", async(req, res)=>{
+router.get("/", async(req: AuthRequest, res)=>{
     try{
-        res.status(200).json({message: "Estos son mis carros:  ", carts : carros});
+        const userName = req.user; 
+
+       const encontrarID = await coleccionCart().findOne({
+            username: userName
+       });
+       
+        const userId = encontrarID?._id;
+
+
+       const carro = await coleccionCart().findOne({
+            userId: new ObjectId(userId)
+       })
+
+       if (!carro) {
+            return res.status(200).json({ items: [] });
+        }
+
+        res.status(200).json({message: "Estos son mis carros:  ", carts : carro});
+
     }catch(err){
         res.status(500).json({message:err});
     }

@@ -1,17 +1,13 @@
 import dotenv from "dotenv";
-import jwt from "jsonwebtoken";
+import jwt, { JwtPayload } from "jsonwebtoken";
 import { NextFunction, Request, Response } from "express";
 
 dotenv.config();
 
 const SECRET = process.env.SECRET;
 
-type JwPayload ={
-    id: string;
-}
-
 export interface AuthRequest extends Request{
-    user?: JwPayload
+    user?: { id: string; email: string } | jwt.JwtPayload | string;
 };
 
 //key
@@ -20,8 +16,12 @@ export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction)
     const headerToken = req.headers["authorization"];
     const token = headerToken && headerToken.split(" ")[1];
 
+    if (!headerToken) {
+        return res.status(401).json({ message: "Token inválido" });
+    }
+    
     if(!token){
-        return res.status(404).json.apply({message: "Token no encontrado"});
+        return res.status(401).json.apply({message: "No hay token"});
     };
 
     jwt.verify(token, SECRET as string, (err, decoded)=>{
@@ -29,7 +29,7 @@ export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction)
             return res.status(401).json.apply({message: "Token no valido"});            
         }
 
-        req.user = decoded as JwPayload;
+        req.user = decoded as JwtPayload;
         next();
     })
 }

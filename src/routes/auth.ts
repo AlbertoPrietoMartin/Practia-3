@@ -28,6 +28,10 @@ router.post("/auth/register", async(req, res)=>{
 
         const existing = await _users.findOne({email});
 
+        if (!username || !email || !passwordHash) {
+            return res.status(400).json({ message: "Missing required fields" });
+        }
+        
         if(existing){
             return res.status(409).json({message: "Ya existe un usuario con dicho email"});
         };
@@ -71,3 +75,7 @@ router.post("/auth/login", async(req, res)=>{
 
 
 export default router;
+
+export {
+    users
+}

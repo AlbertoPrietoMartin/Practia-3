@@ -7,7 +7,7 @@ import jwt from "jsonwebtoken";
 import { AuthRequest, verifyToken } from "./middlewares/verifyToken";
 dotenv.config();
 
-const coleccion = () => getDB().collection<products>("ProductosMana");
+const coleccionProducts = () => getDB().collection<products>("ProductosMana");
 const router = Router();
 
 const SECRET = process.env.SECRET;
@@ -24,20 +24,34 @@ type products = {
 }
 
 //GET products
-router.get("/products", async(req, res)=>{
-    try{
-        res.status(200).json({message: "Estos son mis productos:  ", products : productos});
-    }catch(err){
-        res.status(500).json({message:err});
+router.get("/", async (req, res) => {
+    try {
+        const allProducts = await coleccionProducts().find().toArray();
+        res.status(200).json({message: "Estos son mis productos", allProducts});
+    } catch (err) {
+        res.status(500).json({ message: "Internal Server Error" });
     }
 });
 
+
 //POST products
-router.post("/products", verifyToken, async(req: AuthRequest, res)=>{
+router.post("/", verifyToken, async(req: AuthRequest, res)=>{
     try{
         const {name, description, price,stock} = req.body as products;
 
-        const productos = await coleccion();
+        if (!name || typeof name !== "string") {
+            return res.status(400).json({ message: "Invalid or missing 'name'" });
+        }
+
+        if (price === undefined || typeof price !== "number" || price <= 0) {
+            return res.status(400).json({ message: "Invalid 'price'" });
+        }
+
+        if (stock === undefined || typeof stock !== "number" || stock < 0) {
+            return res.status(400).json({ message: "Invalid 'stock'" });
+        }
+
+        const productos = await coleccionProducts();
 
         productos.insertOne({name, description, price, stock, createdAt: new Date});
         
