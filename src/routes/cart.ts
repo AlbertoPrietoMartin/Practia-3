@@ -33,25 +33,25 @@ let carros: carts[]=[];
 //PUT carts
 router.put("/add", verifyToken, async(req: AuthRequest, res)=>{
     try{
-        const {productId, quantity} = req.body as cartItem;
+        const {productId, quantity} = req.body as { productId: string; quantity: number };
 
         if (!productId || !quantity || quantity <= 0) {
-            return res.status(400).json({ message: "Invalid productId or quantity" });
+            return res.status(400).json({ message: "productId o quantity invalido/s" });
         }
 
         const productA = await coleccionProducts().findOne({ _id: new ObjectId(productId) });
         if (!productA) {
-            return res.status(404).json({ message: "Product not found" });
+            return res.status(404).json({ message: "producto no encontrado" });
         }
 
         if (productA.stock < quantity) {
-            return res.status(400).json({ message: "Insufficient stock" });
+            return res.status(400).json({ message: "stock insuficiente" });
         }
 
         const product = await coleccionProducts().findOne({_id: new ObjectId(productId)});
 
         if(!product){
-            return res.status(404).json({message: "Product not found"});
+            return res.status(404).json({message: "producto no encontrado"});
         }
 
         if(product.stock < quantity){
@@ -78,8 +78,10 @@ router.put("/add", verifyToken, async(req: AuthRequest, res)=>{
                     quantity
                 }]
             }
+
             await coleccionCart().insertOne(nuevoCart);
-            return res.status(201).json(nuevoCart)
+            return res.status(201).json({message: "Carritos creado", nuevoCart});
+
         }else{
             const indice = _cart.items.findIndex(item=> item.productId.equals(product._id));
 

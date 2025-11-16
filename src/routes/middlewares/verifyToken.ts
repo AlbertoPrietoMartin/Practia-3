@@ -6,6 +6,7 @@ dotenv.config();
 
 const SECRET = process.env.SECRET;
 
+
 export interface AuthRequest extends Request{
     user?: { id: string; email: string } | jwt.JwtPayload | string;
 };
@@ -13,23 +14,29 @@ export interface AuthRequest extends Request{
 //key
 export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction)=>{
 
+
     const headerToken = req.headers["authorization"];
-    const token = headerToken && headerToken.split(" ")[1];
+    console.log("Authorization header recibido:", req.headers["authorization"]);
+    const token = headerToken?.split(" ")[1];
 
     if (!headerToken) {
         return res.status(401).json({ message: "Token inválido" });
     }
     
     if(!token){
-        return res.status(401).json.apply({message: "No hay token"});
+        return res.status(401).json({message: "No hay token"});
     };
+
 
     jwt.verify(token, SECRET as string, (err, decoded)=>{
         if(err){
-            return res.status(401).json.apply({message: "Token no valido"});            
+            console.log("Error al verificar token:", err);
+            return res.status(401).json({message: "Token no valido"});            
         }
 
-        req.user = decoded as JwtPayload;
+        req.user = decoded;
         next();
     })
+
+    
 }
